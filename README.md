@@ -22,7 +22,13 @@ npm start
 
 ไม่ต้องใช้คลาวด์ ข้อความและไฟล์เก็บในโฟลเดอร์ `data/` บนเครื่องนี้ ลบโฟลเดอร์นี้เพื่อเริ่มใหม่ทั้งหมด
 
-## เปิดเป็นเว็บจริงบน Render
+## หน้าเว็บบน GitHub Pages
+
+https://6804062612056.github.io/my-web/
+
+เวอร์ชันนี้ไม่มีเซิร์ฟเวอร์ ข้อความและไฟล์เก็บในเบราว์เซอร์ของแต่ละคน คนอื่นจึงยังไม่เห็น และไม่มีการ์ดตัวอย่างลิงก์ (แสดงเฉพาะลิงก์ที่เป็นรูปโดยตรง) อัปเดตเองทุกครั้งที่ push ขึ้น branch หลัก ผ่าน `.github/workflows/pages.yml`
+
+## ทางเลือก: รันพร้อมเซิร์ฟเวอร์บน Render
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/6804062612056/my-web)
 

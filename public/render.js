@@ -74,10 +74,10 @@ function imageButton(src, alt, onImage) {
 }
 
 function attachment(file, onImage) {
-  const src = `/files/${file.id}/${encodeURIComponent(file.name)}`;
+  const src = file.url;
   if (/^image\/(png|jpeg|gif|webp|avif)$/.test(file.mime)) return imageButton(src, file.name, onImage);
   if (/^video\/(mp4|webm|ogg)$/.test(file.mime)) return el('video', { src, controls: true, preload: 'metadata' });
-  const card = el('a', { className: 'file', href: `${src}?download`, download: file.name },
+  const card = el('a', { className: 'file', href: file.downloadUrl, download: file.name },
     el('span', { className: 'file-ext', ariaHidden: 'true' }, (file.name.match(/\.(\w{1,4})$/)?.[1] ?? 'ไฟล์').toUpperCase()),
     el('span', { className: 'file-info' },
       el('span', { className: 'file-name' }, file.name),

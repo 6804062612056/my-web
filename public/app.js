@@ -1,4 +1,7 @@
+import { BACKEND } from './config.js';
 import { avatar, el, formatDay, formatSize, messageNode } from './render.js';
+
+const backend = await import(BACKEND === 'local' ? './backend-local.js' : './backend-server.js');
 
 const $ = (id) => document.getElementById(id);
 const scroller = $('scroller');
@@ -19,13 +22,6 @@ const state = {
   sending: false,
 };
 const drafts = new Map(); // channel id -> text
-
-async function api(url, options) {
-  const res = await fetch(url, options);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? 'โหลดข้อมูลไม่สำเร็จ');
-  return data;
-}
 
 function showError(text) {
   $('error').textContent = text ?? '';
@@ -76,8 +72,8 @@ async function loadMessages({ older = false } = {}) {
   if (older && (state.loading || !state.hasMore)) return;
   state.loading = true;
   try {
-    const before = older ? `?before=${Math.min(...state.messages.keys())}` : '';
-    const { messages, hasMore } = await api(`/api/channels/${channel.id}/messages${before}`);
+    const before = older ? Math.min(...state.messages.keys()) : undefined;
+    const { messages, hasMore } = await backend.loadMessages(channel.id, before);
     if (state.current !== channel) return;
     if (!older) {
       // After a long disconnect the newest page may not reach what is on screen; drop the old part instead of hiding a gap.
@@ -177,11 +173,7 @@ $('channel-cancel').onclick = () => $('channel-dialog').close();
 $('channel-dialog').querySelector('form').onsubmit = async (event) => {
   event.preventDefault();
   try {
-    const channel = await api('/api/channels', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: $('channel-input').value }),
-    });
+    const channel = await backend.createChannel($('channel-input').value);
     addChannel(channel);
     selectChannel(channel);
     $('channel-dialog').close();
@@ -217,7 +209,7 @@ $('name-dialog').querySelector('form').onsubmit = (event) => {
   if (!name) return event.preventDefault();
   state.me.name = localStorage.name = name;
   renderMe();
-  sayHello();
+  backend.setMe(state.me);
   setTimeout(() => input.focus());
 };
 
@@ -285,24 +277,6 @@ addEventListener('drop', (event) => {
   addFiles(event.dataTransfer.files);
 });
 
-// XMLHttpRequest because fetch cannot report upload progress.
-function postMessage(channelId, content, files) {
-  return new Promise((resolve, reject) => {
-    const form = new FormData();
-    form.append('userId', state.me.id);
-    form.append('author', state.me.name);
-    form.append('content', content);
-    for (const { file } of files) form.append('files', file, file.name);
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/api/channels/${channelId}/messages`);
-    xhr.responseType = 'json';
-    xhr.upload.onprogress = (event) => { if (event.lengthComputable) $('progress').value = event.loaded / event.total; };
-    xhr.onload = () => (xhr.status === 201 ? resolve(xhr.response) : reject(new Error(xhr.response?.error ?? 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง')));
-    xhr.onerror = () => reject(new Error('ส่งไม่สำเร็จ เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'));
-    xhr.send(form);
-  });
-}
-
 $('composer').onsubmit = async (event) => {
   event.preventDefault();
   if (state.sending || !state.current) return;
@@ -323,7 +297,12 @@ $('composer').onsubmit = async (event) => {
   $('progress').value = 0;
   $('progress').hidden = files.length === 0;
   try {
-    const message = await postMessage(channel.id, content, files);
+    const message = await backend.sendMessage(
+      channel.id,
+      content,
+      files.map((f) => f.file),
+      (done) => { $('progress').value = done; },
+    );
     files.forEach((f) => URL.revokeObjectURL(f.url));
     if (state.current === channel) {
       stick = true;
@@ -363,52 +342,36 @@ function openViewer(src, alt) {
 viewer.onclick = (event) => { if (event.target === viewer || event.target.tagName === 'BUTTON') viewer.close(); };
 
 // --- Connection -----------------------------------------------------------
-let socket;
-let retryMs = 500;
-
-function sayHello() {
-  if (socket?.readyState === WebSocket.OPEN && state.me.name) {
-    socket.send(JSON.stringify({ type: 'hello', userId: state.me.id, name: state.me.name }));
+// Runs on every connect, so anything sent while offline is picked up.
+async function onConnect() {
+  $('offline').hidden = true;
+  try {
+    const { store, channels, limits } = await backend.loadChannels();
+    if (state.store && state.store !== store) return location.reload();
+    state.store = store;
+    state.limits = limits;
+    state.channels = channels;
+    renderChannels();
+    if (state.current) loadMessages();
+    else selectChannel(channels.find((c) => c.id === Number(localStorage.channel)) ?? channels[0]);
+  } catch (err) {
+    showError(err.message);
   }
 }
 
-function connect() {
-  socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  socket.onopen = async () => {
-    retryMs = 500;
-    $('offline').hidden = true;
-    sayHello();
-    // Runs on every connect, so anything sent while offline is picked up.
-    try {
-      const { store, channels, limits } = await api('/api/channels');
-      if (state.store && state.store !== store) return location.reload();
-      state.store = store;
-      state.limits = limits;
-      state.channels = channels;
-      renderChannels();
-      if (state.current) loadMessages();
-      else selectChannel(channels.find((c) => c.id === Number(localStorage.channel)) ?? channels[0]);
-    } catch (err) {
-      showError(err.message);
-    }
-  };
-  socket.onmessage = ({ data }) => {
-    const event = JSON.parse(data);
-    if (event.type === 'message') receive(event.message);
-    else if (event.type === 'channel') addChannel(event.channel);
-    else if (event.type === 'presence') {
-      $('online-count').textContent = `ออนไลน์ ${event.users.length} คน`;
-      $('member-list').replaceChildren(...event.users.map((user) =>
-        el('li', {}, avatar(user), el('span', { className: 'person-name' }, user.name))));
-    }
-  };
-  socket.onclose = () => {
-    $('offline').hidden = false;
-    setTimeout(connect, retryMs);
-    retryMs = Math.min(retryMs * 2, 10_000);
-  };
+function onEvent(event) {
+  if (event.type === 'message') receive(event.message);
+  else if (event.type === 'channel') addChannel(event.channel);
+  else if (event.type === 'presence') {
+    $('online-count').textContent = `ออนไลน์ ${event.users.length} คน`;
+    $('member-list').replaceChildren(...event.users.map((user) =>
+      el('li', {}, avatar(user), el('span', { className: 'person-name' }, user.name))));
+  }
 }
 
+document.body.classList.toggle('local', BACKEND === 'local');
+$('local-note').hidden = BACKEND !== 'local';
 renderMe();
-connect();
+backend.setMe(state.me);
+backend.connect({ onConnect, onDisconnect: () => { $('offline').hidden = false; }, onEvent });
 if (!state.me.name) askName();

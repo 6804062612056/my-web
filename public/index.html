@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark">
+  <title>คุยกัน</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <nav id="sidebar" aria-label="ห้องแชท">
+    <div class="brand">คุยกัน</div>
+    <div class="section-head">
+      <h2>ห้องแชท</h2>
+      <button type="button" id="add-channel" class="icon-button" aria-label="สร้างห้อง" title="สร้างห้อง">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <ul id="channels"></ul>
+    <button type="button" id="me" title="เปลี่ยนชื่อ"></button>
+  </nav>
+  <div id="scrim"></div>
+
+  <main>
+    <header>
+      <button type="button" id="menu" class="icon-button" aria-label="เปิดรายการห้อง" aria-expanded="false">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <h1 id="channel-title"></h1>
+      <span id="online-count"></span>
+    </header>
+    <div id="offline" role="status" hidden>การเชื่อมต่อหลุด กำลังเชื่อมต่อใหม่…</div>
+
+    <div id="scroller" tabindex="0" aria-label="ข้อความ">
+      <div id="scroll-inner">
+        <div id="intro" hidden></div>
+        <ol id="messages" aria-live="polite"></ol>
+      </div>
+    </div>
+    <button type="button" id="jump" hidden>มีข้อความใหม่ ดูล่าสุด</button>
+
+    <form id="composer">
+      <p id="error" role="alert" hidden></p>
+      <progress id="progress" max="1" value="0" aria-label="กำลังอัปโหลด" hidden></progress>
+      <ul id="pending" hidden></ul>
+      <div class="input-row">
+        <button type="button" id="attach" class="icon-button" aria-label="แนบรูปหรือไฟล์" title="แนบรูปหรือไฟล์">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <input type="file" id="file-input" multiple hidden>
+        <textarea id="input" rows="1" aria-label="ข้อความ"></textarea>
+        <button type="submit" id="send" class="icon-button" aria-label="ส่ง" title="ส่ง">
+          <svg viewBox="0 0 24 24"><path d="M5 12h13M12 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </form>
+  </main>
+
+  <aside id="members" aria-label="คนที่ออนไลน์">
+    <h2>ออนไลน์</h2>
+    <ul id="member-list"></ul>
+  </aside>
+
+  <div id="drop" hidden>วางไฟล์เพื่อแนบ</div>
+
+  <dialog id="name-dialog">
+    <form method="dialog">
+      <h2>ให้คนอื่นเรียกคุณว่าอะไร</h2>
+      <label for="name-input">ชื่อที่แสดง</label>
+      <input id="name-input" maxlength="32" required autocomplete="nickname">
+      <div class="dialog-actions"><button class="primary">บันทึกชื่อ</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="channel-dialog">
+    <form method="dialog">
+      <h2>สร้างห้องแชท</h2>
+      <label for="channel-input">ชื่อห้อง</label>
+      <input id="channel-input" maxlength="40" required autocomplete="off">
+      <p id="channel-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="channel-cancel">ยกเลิก</button>
+        <button class="primary">สร้างห้อง</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="viewer" aria-label="ดูรูป">
+    <img alt="">
+    <div class="viewer-bar"><a target="_blank" rel="noopener noreferrer">เปิดรูปต้นฉบับ</a><button type="button">ปิด</button></div>
+  </dialog>
+</body>
+</html>
